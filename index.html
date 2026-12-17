@@ -80,6 +80,18 @@
       </div>
     </section>
 
+        <!-- PANEL DE SELECCION AUTOMATICA (2 POR VENTANA EN SUMA REAL) -->
+    <section id="panel-seleccion-ventanas" class="card" style="margin-bottom:12px; border-color: rgba(239,68,68,0.35);">
+      <div class="sim-header" style="flex-wrap:wrap; gap:6px;">
+        <h2>Selección Automática (2 por Ventana · Suma Real)</h2>
+        <span class="badge-motor" style="background:rgba(239,68,68,0.16); color:#fca5a5; border-color:rgba(239,68,68,0.4);">SUMA REAL (SIN GAUSS)</span>
+      </div>
+      <p class="sim-hint" style="margin-bottom:8px;">
+        Toma los <strong>2 puestos con mayor suma real</strong> en cada ventana (<strong>Últ. 3</strong>, <strong>Últ. 5</strong> y <strong>Todo</strong>), descarta ceros o arrastres gaussianos y los cruza con la tabla de atrasos.
+      </p>
+      <div id="selector-ventanas-body"></div>
+    </section>
+
     <!-- 2. LISTA ORDENADA POR ATRASO + BRUMA DE POSICIONES A LA PAR -->
     <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap:12px; align-items:start;">
       <!-- Columna A: Lista del más atrasado arriba al que salió último abajo -->
