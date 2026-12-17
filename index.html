@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Atrasos 46" />
+  <title>Contadora de Atrasos (1–46) · Bruma</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-wrap">
+        <img src="icon-192.png" alt="Icono App" class="app-logo" />
+        <div>
+          <h1>Contadora de Atrasos</h1>
+          <p class="subtitle" id="meta-atrasos">Solo Mañana · Sin motor · Hasta 2026-11-29</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-instalar" class="btn-install" type="button" title="Instalar app en el celular">
+          ⬇ Instalar
+        </button>
+        <span class="badge-motor">ATRASOS</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="install-help" class="card install-help hidden">
+      <div class="install-help-top">
+        <strong>Cómo instalar en tu celular</strong>
+        <button id="btn-cerrar-help" class="btn-close-help" type="button">✕</button>
+      </div>
+      <p id="install-help-text" class="sim-hint" style="margin-bottom:0;"></p>
+    </section>
+
+    <!-- 1. CARGA DE MAÑANA E IMPORTACIÓN DE HISTORIAL HASTA 29/11 -->
+    <section class="card carga-card">
+      <div class="sim-header">
+        <h2>Cargar Mañana (1–46)</h2>
+        <button id="btn-toggle-carga" class="btn-action" type="button">+ Cargar</button>
+      </div>
+      <p class="sim-hint">
+        Si asiste en la mañana, su atraso vuelve a <strong>0</strong>; si no asiste en la jornada siguiente, suma <strong>+1</strong>. Arriba queda el más atrasado y abajo el que salió último.
+      </p>
+
+      <div id="panel-carga" class="panel-carga hidden">
+        <form id="form-carga-atrasos">
+          <div class="carga-grid-3" style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+            <div>
+              <label for="inp-fecha-atrasos" class="lbl-campo">Fecha (Mañana)</label>
+              <input type="date" id="inp-fecha-atrasos" />
+            </div>
+            <div>
+              <label for="inp-ids-atrasos" class="lbl-campo">Amigos presentes (1–46)</label>
+              <input type="text" id="inp-ids-atrasos" placeholder="Ej: 3, 14, 29..." autocomplete="off" />
+            </div>
+          </div>
+
+          <span class="lbl-campo" style="display:block; margin-top:8px; margin-bottom:6px;">O tildá quiénes vinieron hoy (1–46):</span>
+          <div id="grilla-atrasos" class="grilla-asistentes"></div>
+
+          <div class="carga-actions">
+            <button type="submit" class="btn-action">Aplicar jornada y sumar bruma</button>
+            <label class="btn-action" style="background:#334155; cursor:pointer; margin:0;">
+              Importar JSON (hasta 29/11)
+              <input type="file" id="inp-json-hist" accept=".json,application/json" style="display:none;" />
+            </label>
+            <button type="button" id="btn-reset-atrasos" class="btn-danger">Reiniciar todo</button>
+          </div>
+          <p id="msg-atrasos" class="msg-carga"></p>
+        </form>
+      </div>
+    </section>
+
+    <!-- 2. LISTA ORDENADA POR ATRASO + BRUMA DE POSICIONES A LA PAR -->
+    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap:12px; align-items:start;">
+      <!-- Columna A: Lista del más atrasado arriba al que salió último abajo -->
+      <section class="card list-card" style="margin:0;">
+        <div class="list-header">
+          <h2>Orden por Atraso (1° más atrasado)</h2>
+          <span class="count-pill" id="lbl-corte-fecha">2026-11-29</span>
+        </div>
+        <p class="sim-hint">Arriba: mayor atraso acumulado. Abajo: los que salieron más recientemente (atraso 0 o bajo).</p>
+        <div id="lista-atrasos" class="ranking-list" style="max-height:460px;"></div>
+      </section>
+
+      <!-- Columna B: Bruma con las posiciones (1° al 46°) -->
+      <section class="card" style="margin:0;">
+        <div class="sim-header" style="flex-wrap:wrap; gap:6px;">
+          <h2>Bruma de Posiciones (1° al 46°)</h2>
+          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+            <div class="chart-type-toggle">
+              <button id="btn-win-3" class="mini-toggle active" type="button">Últ. 3</button>
+              <button id="btn-win-5" class="mini-toggle" type="button">Últ. 5</button>
+              <button id="btn-win-all" class="mini-toggle" type="button">Todo</button>
+            </div>
+            <div class="chart-type-toggle">
+              <button id="btn-view-cloud" class="mini-toggle active" type="button">☁ Bruma</button>
+              <button id="btn-view-hbar" class="mini-toggle" type="button">Barras</button>
+            </div>
+          </div>
+        </div>
+
+        <p class="sim-hint" id="hint-bruma-atrasos">
+          Posiciones (1° a 46°) en el ranking de atrasos donde cayeron los asistentes de la mañana (<strong>Últ. 3</strong>).
+        </p>
+
+        <div class="summary-grid">
+          <div class="stat-box">
+            <span class="stat-label">Mañanas en ventana</span>
+            <strong class="stat-val val-manana" id="stat-mananas-win">0</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Zona caliente</span>
+            <strong class="stat-val" id="stat-zona-atrasos">—</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Foco pico</span>
+            <strong class="stat-val val-noche" id="stat-pico-atrasos">—</strong>
+          </div>
+        </div>
+
+        <div id="zonas-atrasos" style="display:grid; grid-template-columns: repeat(5, 1fr); gap:6px; margin-top:10px;"></div>
+
+        <div id="canvas-wrap-atrasos" class="chart-wrapper" style="margin-top:10px;">
+          <canvas id="canvas-atrasos"></canvas>
+        </div>
+
+        <div id="hbar-atrasos" class="hbar-list hidden" style="margin-top:10px;"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <p>Contadora de Atrasos 46 · Solo Mañana · Sin motor</p>
+  </footer>
+
+  <script src="atrasos_app.js"></script>
+</body>
+</html>
