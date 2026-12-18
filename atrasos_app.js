@@ -2571,6 +2571,13 @@ function calcularDensidadGaussiana(arr) {
   return densidad;
 }
 
+function calcularContraGaussiana(arr) {
+  // Contra-formula: eleva los ceros en cresta usando la misma campana gaussiana invertida
+  // (donde hubo 0 aciertos -> peso 1; donde hubo aciertos -> peso 0)
+  const arrCeros = arr.map((v) => (v === 0 ? 1 : 0));
+  return calcularDensidadGaussiana(arrCeros);
+}
+
 function renderizarBrumaAtrasos() {
   try {
   const tramo = ventanaBruma > 0 ? historialBrumaAtrasos.slice(-ventanaBruma) : historialBrumaAtrasos;
@@ -2583,8 +2590,10 @@ function renderizarBrumaAtrasos() {
   });
 
   const densidad = calcularDensidadGaussiana(conteoPos);
+  const contraDensidad = calcularContraGaussiana(conteoPos);
   const totalHits = conteoPos.reduce((a, b) => a + b, 0);
   const maxDens = Math.max(...densidad, 0.001);
+  const maxContra = Math.max(...contraDensidad, 0.001);
 
   const zonasDef = [
     { nombre: "Z1", rango: "1–11", ini: 0, fin: 10 },
@@ -2679,6 +2688,7 @@ function renderizarBrumaAtrasos() {
       const pos = idx + 1;
       const val = conteoPos[idx];
       const wBar = totalHits > 0 ? Math.min(100, Math.round((densidad[idx] / maxDens) * 100)) : 0;
+      const wContra = totalHits > 0 ? Math.min(100, Math.round((contraDensidad[idx] / maxContra) * 100)) : 0;
       const esGaussTop2 = gaussTop2Set.has(idx);
       const esGaussTop6 = gaussTop6Set.has(idx);
       const barBg = esGaussTop2
@@ -2705,6 +2715,7 @@ function renderizarBrumaAtrasos() {
           <span class="hbar-pos" style="${esGaussTop2 ? "color:#6ee7b7;" : (esTop2 ? "color:#fca5a5;" : "")}">${pos}°</span>
           <div class="hbar-bars">
             <div class="hbar-track"><div class="hbar-fill-m" style="width:${wBar}%; background:${barBg}; ${barGlow}"></div></div>
+            <div class="hbar-track" style="height:4px; margin-top:2px;"><div style="width:${wContra}%; height:100%; background:linear-gradient(90deg, #0284c7, #38bdf8); border-radius:999px;"></div></div>
           </div>
           <div class="hbar-nums" style="min-width:38px;"><span class="num-m" style="${numStyle}">${val}</span></div>
         </div>
@@ -2790,9 +2801,32 @@ function renderizarBrumaAtrasos() {
       if (i === 0) ctx.moveTo(cx, cy);
       else ctx.lineTo(cx, cy);
     }
-    ctx.strokeStyle = "rgba(253, 224, 71, 0.75)";
+    ctx.strokeStyle = "rgba(253, 224, 71, 0.85)";
     ctx.lineWidth = 1.8;
     ctx.stroke();
+
+    // Contra-fórmula (cresta de ceros) en cian/azul eléctrico
+    ctx.beginPath();
+    for (let i = 0; i < 46; i++) {
+      const cx = padLeft + (i + 0.5) * slotW;
+      const cNorm = contraDensidad[i] / maxContra;
+      const cy = padTop + plotH - cNorm * (plotH * 0.78) - 6;
+      if (i === 0) ctx.moveTo(cx, cy);
+      else ctx.lineTo(cx, cy);
+    }
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.92)";
+    ctx.lineWidth = 1.8;
+    ctx.setLineDash([4, 3]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Leyenda compacta arriba
+    ctx.font = "10px sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillStyle = "rgba(253, 224, 71, 0.95)";
+    ctx.fillText("— Gaussiana (aciertos)", padLeft + 4, 12);
+    ctx.fillStyle = "rgba(56, 189, 248, 0.95)";
+    ctx.fillText("┄ Contra-gaussiana (ceros)", padLeft + 132, 12);
   } else {
     ctx.fillStyle = "#64748b";
     ctx.font = "12px sans-serif";
@@ -3001,3 +3035,44 @@ async function iniciarAtrasos() {
 }
 
 iniciarAtrasos();
+atrasos_sw_v10.js (subirlo como sw.js): 
+
+
+atrasos_sw_v10
+const CACHE_NAME = "contadora-atrasos-46-v10";
+const ASSETS = [
+  "./",
+  "./index.html",
+  "./styles.css",
+  "./atrasos_app.js",
+  "./manifest.json",
+  "./icon-192.png",
+  "./icon-512.png"
+];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
+  );
+  self.skipWaiting();
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    )
+  );
+  self.clients.claim();
+});
+
+self.addEventListener("fetch", (event) => {
+  event.respondWith(
+    fetch(event.request)
+      .then((res) => {
+        const copy = res.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        return res;
+      })
+      .catch(() => caches.match(event.request))
+  );
