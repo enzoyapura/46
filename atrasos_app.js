@@ -2444,7 +2444,7 @@ function renderizarSeleccionVentanas() {
   const ventanasCfg = [
     { key: "win3", label: "Últ. 3 mañanas", win: 3 },
     { key: "win5", label: "Últ. 5 mañanas", win: 5 },
-    { key: "all", label: "Todo el historial", win: 0 }
+    { key: "win8", label: "Últ. 8 mañanas", win: 8 }
   ];
 
   const bloques = ventanasCfg.map((v) => {
@@ -2946,21 +2946,21 @@ document.getElementById("btn-cerrar-help").addEventListener("click", () => {
 
 document.getElementById("btn-win-3").addEventListener("click", () => {
   ventanaBruma = 3;
-  ["btn-win-3", "btn-win-5", "btn-win-all"].forEach((id, i) => {
+  ["btn-win-3", "btn-win-5", "btn-win-8"].forEach((id, i) => {
     document.getElementById(id).classList.toggle("active", i === 0);
   });
   renderizarBrumaAtrasos();
 });
 document.getElementById("btn-win-5").addEventListener("click", () => {
   ventanaBruma = 5;
-  ["btn-win-3", "btn-win-5", "btn-win-all"].forEach((id, i) => {
+  ["btn-win-3", "btn-win-5", "btn-win-8"].forEach((id, i) => {
     document.getElementById(id).classList.toggle("active", i === 1);
   });
   renderizarBrumaAtrasos();
 });
-document.getElementById("btn-win-all").addEventListener("click", () => {
-  ventanaBruma = 0;
-  ["btn-win-3", "btn-win-5", "btn-win-all"].forEach((id, i) => {
+document.getElementById("btn-win-8").addEventListener("click", () => {
+  ventanaBruma = 8;
+  ["btn-win-3", "btn-win-5", "btn-win-8"].forEach((id, i) => {
     document.getElementById(id).classList.toggle("active", i === 2);
   });
   renderizarBrumaAtrasos();
