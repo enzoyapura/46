@@ -2398,6 +2398,123 @@ function aplicarJornadaManana(fechaStr, asistentesIds, registrarEnBruma = true) 
   return posicionesCaidas;
 }
 
+function obtenerTop2SumaRealVentana(winSize) {
+  const tramo = winSize > 0 ? historialBrumaAtrasos.slice(-winSize) : historialBrumaAtrasos;
+  const conteo = new Array(46).fill(0);
+  tramo.forEach((entry) => {
+    (entry.posiciones || []).forEach((p) => {
+      const idx = Number(p) - 1;
+      if (idx >= 0 && idx < 46) conteo[idx] += 1;
+    });
+  });
+
+  const rankingActual = obtenerRankingAtrasos();
+  const candidatos = Array.from({ length: 46 }, (_, idx) => ({
+    pos: idx + 1,
+    suma: conteo[idx]
+  }))
+    .filter((x) => x.suma > 0)
+    .sort((a, b) => {
+      if (b.suma !== a.suma) return b.suma - a.suma;
+      return a.pos - b.pos;
+    })
+    .slice(0, 2);
+
+  return candidatos.map((c) => {
+    const itemTabla = rankingActual[c.pos - 1] || null;
+    return {
+      pos: c.pos,
+      suma: c.suma,
+      amigoId: itemTabla ? itemTabla.id : null,
+      nombre: itemTabla ? itemTabla.nombre : "—",
+      atraso: itemTabla ? itemTabla.atraso : 0
+    };
+  });
+}
+
+function renderizarSeleccionVentanas() {
+  const cont = document.getElementById("selector-ventanas-body");
+  if (!cont) return;
+
+  const tieneNombresCargados = Object.keys(nombresMap).length > 0;
+  const avisoNombres = tieneNombresCargados
+    ? `<span style="color:#86efac;">Nombres cargados (${Object.keys(nombresMap).length}/46)</span>`
+    : `<span style="color:#fde047;">Sin nombres_46.json aún: mostrando ID genérico (subí nombres_46.json al repo para ver nombres reales)</span>`;
+
+  const ventanasCfg = [
+    { key: "win3", label: "Últ. 3 mañanas", win: 3 },
+    { key: "win5", label: "Últ. 5 mañanas", win: 5 },
+    { key: "all", label: "Todo el historial", win: 0 }
+  ];
+
+  const bloques = ventanasCfg.map((v) => {
+    const picks = obtenerTop2SumaRealVentana(v.win);
+    const itemsHtml = picks.length
+      ? picks.map((p) => `
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; background:rgba(15,23,42,0.8); border:1px solid rgba(239,68,68,0.35); border-radius:8px; padding:6px 8px; margin-top:6px;">
+            <div>
+              <div style="font-size:12px; font-weight:700; color:#fca5a5;">Puesto ${p.pos}° <span style="color:#ff3b3b;">(Suma: ${p.suma})</span></div>
+              <div style="font-size:12px; color:#f8fafc; font-weight:600;">#${p.amigoId} · ${p.nombre}</div>
+            </div>
+            <span class="tag-bloque" style="white-space:nowrap;">${p.atraso === 0 ? "Salió último" : "Atraso " + p.atraso}</span>
+          </div>
+        `).join("")
+      : `<div style="font-size:11px; color:#94a3b8; margin-top:6px;">Sin sumas mayores a 0.</div>`;
+
+    return `
+      <div style="background:rgba(7,13,25,0.7); border:1px solid var(--border); border-radius:10px; padding:8px;">
+        <div style="font-size:11px; font-weight:700; color:#7dd3fc;">${v.label}</div>
+        ${itemsHtml}
+      </div>
+    `;
+  }).join("");
+
+  const todosPicks = ventanasCfg.flatMap((v) =>
+    obtenerTop2SumaRealVentana(v.win).map((p) => ({ ...p, ventana: v.label }))
+  );
+
+  const resumenUnico = [];
+  const vistos = new Set();
+  todosPicks.forEach((p) => {
+    const clave = `${p.pos}-${p.amigoId}`;
+    if (!vistos.has(clave)) {
+      vistos.add(clave);
+      resumenUnico.push(p);
+    }
+  });
+
+  const listaFinalTxt = resumenUnico
+    .map((p) => `${p.pos}° → #${p.amigoId} ${p.nombre}`)
+    .join("  |  ");
+
+  cont.innerHTML = `
+    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap:8px;">
+      ${bloques}
+    </div>
+    <div style="margin-top:10px; background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.45); border-radius:9px; padding:8px 10px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:4px;">
+        <strong style="font-size:12px; color:#fecaca;">Lista separada lista para usar (${resumenUnico.length} puestos/amigos):</strong>
+        <button id="btn-copiar-seleccion" type="button" class="mini-toggle active" style="cursor:pointer;">Copiar lista</button>
+      </div>
+      <div id="txt-lista-seleccion" style="font-size:12px; color:#fff; font-weight:600; word-break:break-word;">${listaFinalTxt || "—"}</div>
+      <div style="font-size:10px; margin-top:5px;">${avisoNombres}</div>
+    </div>
+  `;
+
+  const btnCopy = document.getElementById("btn-copiar-seleccion");
+  if (btnCopy) {
+    btnCopy.addEventListener("click", () => {
+      const texto = listaFinalTxt || "";
+      if (navigator.clipboard && texto) {
+        navigator.clipboard.writeText(texto).then(() => {
+          btnCopy.textContent = "¡Copiado!";
+          setTimeout(() => { btnCopy.textContent = "Copiar lista"; }, 1500);
+        }).catch(() => {});
+      }
+    });
+  }
+}
+
 function renderizarListaAtrasos() {
   const cont = document.getElementById("lista-atrasos");
   if (!cont) return;
@@ -2433,6 +2550,8 @@ function renderizarListaAtrasos() {
       `;
     })
     .join("");
+
+  renderizarSeleccionVentanas();
 }
 
 function calcularDensidadGaussiana(arr) {
@@ -2524,20 +2643,52 @@ function renderizarBrumaAtrasos() {
   if (vistaBruma === "hbar") {
     canvasWrap.classList.add("hidden");
     hbarEl.classList.remove("hidden");
-    hbarEl.innerHTML = Array.from({ length: 46 }, (_, idx) => {
+
+    const maxSumaReal = Math.max(...conteoPos, 0);
+    const indicesPorSuma = Array.from({ length: 46 }, (_, i) => i)
+      .filter((i) => conteoPos[i] > 0)
+      .sort((a, b) => {
+        if (conteoPos[b] !== conteoPos[a]) return conteoPos[b] - conteoPos[a];
+        return a - b;
+      });
+
+    const top2Set = new Set(indicesPorSuma.slice(0, 2));
+    const top5Set = new Set(indicesPorSuma.slice(0, 5));
+    const top2Resumen = indicesPorSuma.slice(0, 2).map((i) => `${i + 1}° (suma ${conteoPos[i]})`).join(" · ");
+
+    const bannerHtml = `
+      <div style="background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.45); border-radius:8px; padding:6px 10px; margin-bottom:6px; font-size:11px; color:#fecaca; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+        <span><strong style="color:#ef4444;">Top 2 suma real (${winLabel}):</strong> ${top2Resumen || "—"}</span>
+        <span style="font-size:10px; color:#fca5a5;">Rojo = mayor suma real (&gt;0)</span>
+      </div>
+    `;
+
+    const rowsHtml = Array.from({ length: 46 }, (_, idx) => {
       const pos = idx + 1;
       const val = conteoPos[idx];
-      const wBar = totalHits > 0 ? Math.min(100, Math.round((densidad[idx] / maxDens) * 100)) : 0;
+      const wBar = maxSumaReal > 0 ? Math.min(100, Math.round((val / maxSumaReal) * 100)) : 0;
+      const esTop2 = val > 0 && top2Set.has(idx);
+      const esTop5 = val > 0 && top5Set.has(idx);
+      const numStyle = esTop2
+        ? "color:#ff3b3b; font-weight:800; font-size:13px; background:rgba(239,68,68,0.22); border:1px solid rgba(239,68,68,0.7); border-radius:6px; padding:1px 6px; display:inline-block;"
+        : (esTop5
+          ? "color:#ef4444; font-weight:800;"
+          : (val > 0 ? "color:#fbbf24;" : "color:#64748b;"));
+      const rowStyle = esTop2
+        ? "border-color:rgba(239,68,68,0.55); background:rgba(239,68,68,0.08);"
+        : "";
       return `
-        <div class="hbar-row">
-          <span class="hbar-pos">${pos}°</span>
+        <div class="hbar-row" style="${rowStyle}">
+          <span class="hbar-pos" style="${esTop2 ? "color:#fca5a5;" : ""}">${pos}°</span>
           <div class="hbar-bars">
             <div class="hbar-track"><div class="hbar-fill-m" style="width:${wBar}%; background: linear-gradient(90deg, #fbbf24, #ef4444);"></div></div>
           </div>
-          <div class="hbar-nums"><span class="num-m">${val}</span></div>
+          <div class="hbar-nums" style="min-width:38px;"><span class="num-m" style="${numStyle}">${val}</span></div>
         </div>
       `;
     }).join("");
+
+    hbarEl.innerHTML = bannerHtml + rowsHtml;
     return;
   }
 
@@ -2827,43 +2978,3 @@ async function iniciarAtrasos() {
 }
 
 iniciarAtrasos();
-
-atrasos_sw
-const CACHE_NAME = "contadora-atrasos-46-v3";
-const ASSETS = [
-  "./",
-  "./index.html",
-  "./styles.css",
-  "./atrasos_app.js",
-  "./manifest.json",
-  "./icon-192.png",
-  "./icon-512.png"
-];
-
-self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
-  );
-  self.skipWaiting();
-});
-
-self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
-  );
-  self.clients.claim();
-});
-
-self.addEventListener("fetch", (event) => {
-  event.respondWith(
-    fetch(event.request)
-      .then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-        return res;
-      })
-      .catch(() => caches.match(event.request))
-  );
-});
