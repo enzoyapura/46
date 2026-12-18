@@ -2652,21 +2652,44 @@ function renderizarBrumaAtrasos() {
         return a - b;
       });
 
+    const indicesPorGauss = Array.from({ length: 46 }, (_, i) => i)
+      .sort((a, b) => {
+        if (densidad[b] !== densidad[a]) return densidad[b] - densidad[a];
+        if (conteoPos[b] !== conteoPos[a]) return conteoPos[b] - conteoPos[a];
+        return a - b;
+      });
+    const gaussTop2Set = new Set(totalHits > 0 ? indicesPorGauss.slice(0, 2) : []);
+    const gaussTop6Set = new Set(totalHits > 0 ? indicesPorGauss.slice(0, 6) : []);
+
     const top2Set = new Set(indicesPorSuma.slice(0, 2));
     const top5Set = new Set(indicesPorSuma.slice(0, 5));
     const top2Resumen = indicesPorSuma.slice(0, 2).map((i) => `${i + 1}° (suma ${conteoPos[i]})`).join(" · ");
+    const gaussTop2Resumen = totalHits > 0
+      ? indicesPorGauss.slice(0, 2).map((i) => `${i + 1}°`).join(" · ")
+      : "—";
 
     const bannerHtml = `
-      <div style="background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.45); border-radius:8px; padding:6px 10px; margin-bottom:6px; font-size:11px; color:#fecaca; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+      <div style="background:rgba(16,185,129,0.10); border:1px solid rgba(16,185,129,0.38); border-radius:8px; padding:6px 10px; margin-bottom:6px; font-size:11px; color:#d1fae5; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
         <span><strong style="color:#ef4444;">Top 2 suma real (${winLabel}):</strong> ${top2Resumen || "—"}</span>
-        <span style="font-size:10px; color:#fca5a5;">Rojo = mayor suma real (&gt;0)</span>
+        <span style="font-size:10px; color:#6ee7b7;">Verde = pico gaussiano (${gaussTop2Resumen}) · Rojo = suma real</span>
       </div>
     `;
 
     const rowsHtml = Array.from({ length: 46 }, (_, idx) => {
       const pos = idx + 1;
       const val = conteoPos[idx];
-      const wBar = maxSumaReal > 0 ? Math.min(100, Math.round((val / maxSumaReal) * 100)) : 0;
+      const wBar = totalHits > 0 ? Math.min(100, Math.round((densidad[idx] / maxDens) * 100)) : 0;
+      const esGaussTop2 = gaussTop2Set.has(idx);
+      const esGaussTop6 = gaussTop6Set.has(idx);
+      const barBg = esGaussTop2
+        ? "linear-gradient(90deg, #10b981, #4ade80)"
+        : (esGaussTop6
+          ? "linear-gradient(90deg, #059669, #34d399)"
+          : "linear-gradient(90deg, #fbbf24, #ef4444)");
+      const barGlow = esGaussTop2
+        ? "box-shadow: 0 0 8px rgba(34, 197, 94, 0.75);"
+        : (esGaussTop6 ? "box-shadow: 0 0 4px rgba(16, 185, 129, 0.45);" : "");
+
       const esTop2 = val > 0 && top2Set.has(idx);
       const esTop5 = val > 0 && top5Set.has(idx);
       const numStyle = esTop2
@@ -2674,14 +2697,14 @@ function renderizarBrumaAtrasos() {
         : (esTop5
           ? "color:#ef4444; font-weight:800;"
           : (val > 0 ? "color:#fbbf24;" : "color:#64748b;"));
-      const rowStyle = esTop2
-        ? "border-color:rgba(239,68,68,0.55); background:rgba(239,68,68,0.08);"
-        : "";
+      const rowStyle = esGaussTop2
+        ? "border-color:rgba(52,211,153,0.65); background:rgba(16,185,129,0.10);"
+        : (esTop2 ? "border-color:rgba(239,68,68,0.55); background:rgba(239,68,68,0.08);" : "");
       return `
         <div class="hbar-row" style="${rowStyle}">
-          <span class="hbar-pos" style="${esTop2 ? "color:#fca5a5;" : ""}">${pos}°</span>
+          <span class="hbar-pos" style="${esGaussTop2 ? "color:#6ee7b7;" : (esTop2 ? "color:#fca5a5;" : "")}">${pos}°</span>
           <div class="hbar-bars">
-            <div class="hbar-track"><div class="hbar-fill-m" style="width:${wBar}%; background: linear-gradient(90deg, #fbbf24, #ef4444);"></div></div>
+            <div class="hbar-track"><div class="hbar-fill-m" style="width:${wBar}%; background:${barBg}; ${barGlow}"></div></div>
           </div>
           <div class="hbar-nums" style="min-width:38px;"><span class="num-m" style="${numStyle}">${val}</span></div>
         </div>
@@ -2978,3 +3001,42 @@ async function iniciarAtrasos() {
 }
 
 iniciarAtrasos();
+
+atrasos_sw_v7
+const CACHE_NAME = "contadora-atrasos-46-v7";
+const ASSETS = [
+  "./",
+  "./index.html",
+  "./styles.css",
+  "./atrasos_app.js",
+  "./manifest.json",
+  "./icon-192.png",
+  "./icon-512.png"
+];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
+  );
+  self.skipWaiting();
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    )
+  );
+  self.clients.claim();
+});
+
+self.addEventListener("fetch", (event) => {
+  event.respondWith(
+    fetch(event.request)
+      .then((res) => {
+        const copy = res.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        return res;
+      })
+      .catch(() => caches.match(event.request))
+  );
