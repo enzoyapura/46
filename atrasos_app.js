@@ -7,7 +7,7 @@ let atrasosMap = {}; // id (1..46) -> jornadas sin asistir en turno mañana
 let ultimaFechaManana = CORTE_MAX_FECHA;
 let totalMananasProcesadas = 0;
 let historialBrumaAtrasos = []; // [{ fecha, posiciones: [1..46] }]
-let ventanaBruma = 3; // 3, 5 o 0 (todo)
+let ventanaBruma = 2; // 2, 3 o 5
 let vistaBruma = "cloud"; // "cloud" o "hbar"
 let deferredInstallPrompt = null;
 
@@ -2442,9 +2442,9 @@ function renderizarSeleccionVentanas() {
     : `<span style="color:#fde047;">Sin nombres_46.json aún: mostrando ID genérico (subí nombres_46.json al repo para ver nombres reales)</span>`;
 
   const ventanasCfg = [
+    { key: "win2", label: "Últ. 2 mañanas", win: 2 },
     { key: "win3", label: "Últ. 3 mañanas", win: 3 },
-    { key: "win5", label: "Últ. 5 mañanas", win: 5 },
-    { key: "win8", label: "Últ. 8 mañanas", win: 8 }
+    { key: "win5", label: "Últ. 5 mañanas", win: 5 }
   ];
 
   const bloques = ventanasCfg.map((v) => {
@@ -2944,23 +2944,23 @@ document.getElementById("btn-cerrar-help").addEventListener("click", () => {
   document.getElementById("install-help").classList.add("hidden");
 });
 
+document.getElementById("btn-win-2").addEventListener("click", () => {
+  ventanaBruma = 2;
+  ["btn-win-2", "btn-win-3", "btn-win-5"].forEach((id, i) => {
+    document.getElementById(id).classList.toggle("active", i === 0);
+  });
+  renderizarBrumaAtrasos();
+});
 document.getElementById("btn-win-3").addEventListener("click", () => {
   ventanaBruma = 3;
-  ["btn-win-3", "btn-win-5", "btn-win-8"].forEach((id, i) => {
-    document.getElementById(id).classList.toggle("active", i === 0);
+  ["btn-win-2", "btn-win-3", "btn-win-5"].forEach((id, i) => {
+    document.getElementById(id).classList.toggle("active", i === 1);
   });
   renderizarBrumaAtrasos();
 });
 document.getElementById("btn-win-5").addEventListener("click", () => {
   ventanaBruma = 5;
-  ["btn-win-3", "btn-win-5", "btn-win-8"].forEach((id, i) => {
-    document.getElementById(id).classList.toggle("active", i === 1);
-  });
-  renderizarBrumaAtrasos();
-});
-document.getElementById("btn-win-8").addEventListener("click", () => {
-  ventanaBruma = 8;
-  ["btn-win-3", "btn-win-5", "btn-win-8"].forEach((id, i) => {
+  ["btn-win-2", "btn-win-3", "btn-win-5"].forEach((id, i) => {
     document.getElementById(id).classList.toggle("active", i === 2);
   });
   renderizarBrumaAtrasos();
